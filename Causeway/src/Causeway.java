@@ -73,6 +73,78 @@ public class Causeway {
         return finished + F + (long) (r.length - start) * max;
     }
 
+    // 4. Divisive divide and conquer
+    public static long solveDCSplit(int[] r, int F) {
+        return split(r, F, 0, r.length).prefix[r.length];
+    }
+
+    // Entry k gives the minimum cost for the first or last k segments.
+    // Each call owns its result. A length of zero costs zero.
+    private static final class Costs {
+        final long[] prefix;
+        final long[] suffix;
+
+        Costs(int length) {
+            prefix = new long[length + 1];
+            suffix = new long[length + 1];
+        }
+    }
+
+    // Work on the half-open interval [lo, hi).
+    private static Costs split(int[] r, int F, int lo, int hi) {
+        int n = hi - lo;
+        Costs costs = new Costs(n);
+        if (n == 0) return costs;
+        if (n == 1) {
+            costs.prefix[1] = costs.suffix[1] = (long) F + r[lo];
+            return costs;
+        }
+
+        int mid = lo + n / 2;
+        int a = mid - lo;
+        int b = hi - mid;
+        Costs left = split(r, F, lo, mid);
+        Costs right = split(r, F, mid, hi);
+
+        // Either cut at mid or choose one crew covering [i, j] across mid.
+        long best = left.prefix[a] + right.suffix[b];
+        int leftMax = 0;
+        for (int i = mid - 1; i >= lo; i--) {
+            leftMax = Math.max(leftMax, r[i]);
+            int max = leftMax;
+            for (int j = mid; j < hi; j++) {
+                max = Math.max(max, r[j]);
+                long crew = F + (long) (j - i + 1) * max;
+                long total = left.prefix[i - lo] + crew + right.suffix[hi - j - 1];
+                best = Math.min(best, total);
+            }
+        }
+        costs.prefix[n] = costs.suffix[n] = best;
+
+        // Prepare the shorter prefixes and suffixes needed by the parent.
+        System.arraycopy(left.prefix, 0, costs.prefix, 0, a + 1);
+        System.arraycopy(right.suffix, 0, costs.suffix, 0, b + 1);
+        extend(r, F, costs.prefix, a, lo, 1);
+        extend(r, F, costs.suffix, b, hi - 1, -1);
+        return costs;
+    }
+
+    // Grow from either edge. Try every length of the crew at the new end.
+    private static void extend(int[] r, int F, long[] edge, int known,
+                               int origin, int direction) {
+        int n = edge.length - 1;
+        for (int len = known + 1; len < n; len++) {
+            long best = Long.MAX_VALUE;
+            int max = 0;
+            for (int k = len - 1; k >= 0; k--) {
+                max = Math.max(max, r[origin + direction * k]);
+                long crew = F + (long) (len - k) * max;
+                best = Math.min(best, edge[k] + crew);
+            }
+            edge[len] = best;
+        }
+    }
+
     public static void main(String[] args) {
     int[] r = {2, 5, 1, 1};
     int F = 8;
